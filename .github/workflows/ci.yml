@@ -7,8 +7,13 @@
 #                         las búsquedas con grep y el build.
 #   3. pruebas            levanta el backend en http://localhost:5000 y corre las pruebas
 #                         unitarias, de integración y de sistema de tests/ con cobertura.
-#   4. reporte            une las métricas, escribe el resumen del run y, si hay fallas,
+#   4. zap                escaneo pasivo con OWASP ZAP del frontend y de la API en ejecución.
+#   5. reporte            une las métricas, escribe el resumen del run y, si hay fallas,
 #                         avisa a Jira Automation para crear los tickets (dashboard en vivo).
+#
+# Regresión: cada push, cada día y cada ejecución manual sin filtro corren la suite completa.
+# Confirmación: Actions → CI Booksy → Run workflow → escribir en "filtro" el defecto o el ítem
+# corregido (por ejemplo D01 o SEG_CO_05,D07): solo corren esas pruebas.
 #
 # Un run en rojo no es un error del CI: significa que Booksy no compila o que una prueba
 # de seguridad encontró una falla. Esa es la evidencia de la fase dinámica.
@@ -21,6 +26,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      filtro:
+        description: "Pruebas de confirmación: defectos o ítems separados por coma (ej. D01,SEG_CO_05). Vacío = regresión completa."
+        required: false
+        default: ""
   schedule:
     - cron: "0 10 * * *" # 06:00 en Caracas: un punto diario para los gráficos de control
 
@@ -223,11 +233,26 @@ jobs:
         continue-on-error: true
         env:
           BOOKSY_API_URL: ${{ env.API_URL }}
+          BOOKSY_SERVER_LOG: ${{ github.workspace }}/server.log
+          FILTRO: ${{ inputs.filtro }}
         run: |
+          # Confirmación: D01 -> FullyQualifiedName~D01 ; SEG-CO-05 -> FullyQualifiedName~SEG_CO_05
+          args=()
+          if [ -n "$FILTRO" ]; then
+            f=""
+            IFS=',' read -ra partes <<< "$FILTRO"
+            for p in "${partes[@]}"; do
+              p=$(printf '%s' "$p" | tr -cd 'A-Za-z0-9_-')
+              if [[ "$p" =~ ^[Dd]-?[0-9]+$ ]]; then p=$(printf '%s' "$p" | tr -d '-' | tr 'd' 'D'); else p=$(printf '%s' "$p" | tr '-' '_'); fi
+              [ -n "$p" ] && f="${f:+$f|}FullyQualifiedName~$p"
+            done
+            echo "Pruebas de confirmación con el filtro: $f"
+            args=(--filter "$f")
+          fi
           rc=0
           for p in ${{ steps.buscar.outputs.proyectos }}; do
             nombre=$(basename "$p" .csproj)
-            dotnet test "$p" -c Release --no-build \
+            dotnet test "$p" -c Release --no-build "${args[@]}" \
               --logger "trx;LogFileName=$nombre.trx" \
               --results-directory TestResults \
               --collect:"XPlat Code Coverage" || rc=1
@@ -262,15 +287,83 @@ jobs:
           exit 1
 
   # ---------------------------------------------------------------------------
+  zap:
+    name: Escaneo OWASP ZAP (pasivo)
+    runs-on: ubuntu-latest
+    if: ${{ !inputs.filtro }} # en las pruebas de confirmación no hace falta
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: ${{ env.FRONTEND_DIR }}/package-lock.json
+
+      - name: Levantar el backend
+        run: |
+          dotnet build "$BACKEND_PROJECT" -c Release
+          cd "$BACKEND_DIR"
+          dll=$(ls bin/Release/*/backend.dll | head -n 1)
+          ASPNETCORE_URLS="$API_URL" nohup dotnet "$dll" > "$GITHUB_WORKSPACE/server-zap.log" 2>&1 &
+          for i in $(seq 1 30); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' "$API_URL/" || true)" != "000" ] && exit 0
+            sleep 2
+          done
+          echo "::error::El backend no arrancó"; exit 1
+
+      - name: Levantar el frontend (build + vite preview)
+        working-directory: ${{ env.FRONTEND_DIR }}
+        run: |
+          npm ci
+          npm run build
+          nohup npx vite preview --host 127.0.0.1 --port 4173 --strictPort > "$GITHUB_WORKSPACE/frontend.log" 2>&1 &
+          for i in $(seq 1 30); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4173/ || true)" = "200" ] && exit 0
+            sleep 2
+          done
+          echo "::error::El frontend no arrancó"; exit 1
+
+      - name: OWASP ZAP baseline (solo pasivo, no ataca ni modifica datos)
+        run: |
+          mkdir -p zap && chmod 777 zap
+          imagen=ghcr.io/zaproxy/zaproxy:stable
+          docker pull -q "$imagen"
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" "$imagen" \
+            zap-baseline.py -t http://127.0.0.1:4173 -m 1 -I -J zap-frontend.json -r zap-frontend.html || true
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" "$imagen" \
+            zap-baseline.py -t "$API_URL/api/Books" -m 1 -I -J zap-backend.json -r zap-backend.html || true
+          python3 "$METRICS" zap zap metrics/zap.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metrics-zap
+          path: metrics/
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zap-reportes
+          retention-days: 14
+          path: zap/
+
+  # ---------------------------------------------------------------------------
   reporte:
     name: Reporte y Jira
     runs-on: ubuntu-latest
-    needs: [estatico-backend, estatico-frontend, pruebas]
+    needs: [estatico-backend, estatico-frontend, pruebas, zap]
     if: always()
     env:
       RESULT_BACKEND: ${{ needs.estatico-backend.result }}
       RESULT_FRONTEND: ${{ needs.estatico-frontend.result }}
       RESULT_PRUEBAS: ${{ needs.pruebas.result }}
+      RESULT_ZAP: ${{ needs.zap.result }}
+      FILTRO: ${{ inputs.filtro }}
       COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
       JIRA_WEBHOOK_URL: ${{ secrets.JIRA_WEBHOOK_URL }}
       JIRA_WEBHOOK_TOKEN: ${{ secrets.JIRA_WEBHOOK_TOKEN }}

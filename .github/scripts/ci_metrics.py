@@ -10,6 +10,7 @@ Subcomandos:
   eslint  ESLINT_JSON OUT               resume `eslint -f json`
   nuget   NUGET_JSON OUT                resume `dotnet list package --vulnerable --format json`
   trx     RESULTS_DIR OUT               resume los .trx y la cobertura de `dotnet test`
+  zap     ZAP_DIR OUT                   resume los reportes JSON de OWASP ZAP (zap-baseline)
   merge   METRICS_DIR OUT               une todo, calcula el estado y escribe el resumen
   notify  REPORT_JSON                   envia el reporte al webhook de Jira Automation
 """
@@ -114,6 +115,32 @@ def cmd_nuget(src, out):
     _save(out, {"nugetVulnerable": {"packages": len(paquetes), **por_severidad}})
 
 
+ZAP_RIESGO = {"3": "high", "2": "medium", "1": "low", "0": "info"}
+
+
+def cmd_zap(zap_dir, out):
+    conteo = {"high": 0, "medium": 0, "low": 0, "info": 0}
+    alertas = []
+    reportes = sorted(glob.glob(os.path.join(zap_dir, "*.json")))
+    for path in reportes:
+        datos = _load(path, {}) or {}
+        objetivo = os.path.splitext(os.path.basename(path))[0].replace("zap-", "")
+        for sitio in datos.get("site", []):
+            for a in sitio.get("alerts", []):
+                riesgo = ZAP_RIESGO.get(str(a.get("riskcode", "0")), "info")
+                conteo[riesgo] += 1
+                alertas.append({
+                    "target": objetivo,
+                    "risk": riesgo,
+                    "name": a.get("name") or a.get("alert", ""),
+                    "pluginId": a.get("pluginid"),
+                    "instances": int(a.get("count") or len(a.get("instances", [])) or 0),
+                })
+    orden = {"high": 0, "medium": 1, "low": 2, "info": 3}
+    alertas.sort(key=lambda x: (orden[x["risk"]], x["target"], x["name"]))
+    _save(out, {"zap": {"reports": len(reportes), **conteo, "alerts": alertas}})
+
+
 def _nivel(nombre):
     espacio = nombre.rsplit(".", 1)[0] if "." in nombre else nombre
     for regex, nivel in NIVELES:
@@ -181,7 +208,10 @@ def _contexto():
     servidor = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     run_id = os.environ.get("GITHUB_RUN_ID", "")
+    filtro = os.environ.get("FILTRO", "").strip()
     return {
+        "mode": "confirmacion" if filtro else "regresion",
+        "filter": filtro,
         "repo": repo,
         "commit": os.environ.get("GITHUB_SHA", "")[:7],
         "branch": os.environ.get("GITHUB_REF_NAME", ""),
@@ -230,8 +260,12 @@ def _resumen(r):
     e = r.get("eslint") or {}
     g = r.get("grep") or {}
     n = r.get("nugetVulnerable") or {}
+    z = r.get("zap") or {}
+    modo = "confirmación (filtro: `" + r.get("filter", "") + "`)" if r.get("mode") == "confirmacion" else "regresión (suite completa)"
     lineas = [
         f"## CI Booksy · estado: **{r['status']}**",
+        "",
+        f"Modo: **{modo}**",
         "",
         "| Grupo | Métrica | Valor |",
         "|---|---|---|",
@@ -241,6 +275,8 @@ def _resumen(r):
         f"| NuGet | Paquetes vulnerables | {n.get('packages', 0)} |",
         f"| ESLint | Errores / avisos / no-console / v-html | {e.get('errors', 0)} / {e.get('warnings', 0)} / {e.get('noConsole', 0)} / {e.get('vHtml', 0)} |",
     ]
+    if z:
+        lineas.append(f"| OWASP ZAP | Alertas altas / medias / bajas / info | {z.get('high', 0)} / {z.get('medium', 0)} / {z.get('low', 0)} / {z.get('info', 0)} |")
     for clave, valor in g.items():
         lineas.append(f"| grep | {clave} | {valor} |")
     por_nivel = t.get("byLevel") or {}
@@ -248,6 +284,10 @@ def _resumen(r):
         lineas += ["", "| Nivel | Total | Pasan | Fallan |", "|---|---|---|---|"]
         for nivel, f in por_nivel.items():
             lineas.append(f"| {nivel} | {f['total']} | {f['passed']} | {f['failed']} |")
+    if z.get("alerts"):
+        lineas += ["", "### OWASP ZAP (escaneo pasivo)", "", "| Riesgo | Objetivo | Alerta | Instancias |", "|---|---|---|---|"]
+        for a in z["alerts"]:
+            lineas.append(f"| {a['risk']} | {a['target']} | {a['name']} | {a['instances']} |")
     if r.get("failedTests"):
         lineas += ["", "### Fallas", "", "| Ítem | Nivel | Prueba |", "|---|---|---|"]
         for f in r["failedTests"]:
@@ -277,7 +317,7 @@ def cmd_notify(report_path):
 
 COMANDOS = {
     "kv": cmd_kv, "audit": cmd_audit, "eslint": cmd_eslint, "nuget": cmd_nuget,
-    "trx": cmd_trx, "merge": cmd_merge, "notify": cmd_notify,
+    "trx": cmd_trx, "zap": cmd_zap, "merge": cmd_merge, "notify": cmd_notify,
 }
 
 if __name__ == "__main__":

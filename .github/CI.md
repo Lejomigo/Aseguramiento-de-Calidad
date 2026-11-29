@@ -19,7 +19,13 @@ El workflow espera el código en `project/backend` y `project/frontend`, igual q
 | Estático · backend | compila con .NET 9; NuGet vulnerables; grep de la inspección | SEG-CO-01, -05, -06, -08, SEG-RE-02, -04, SEG-RS-03, -05 |
 | Estático · frontend | npm audit; ESLint (vue + security); grep; build | SEG-CO-02, -06, -08; IC-09, IC-15, IC-16 |
 | Pruebas dinámicas | levanta el backend en `localhost:5000` y corre todo `tests/` con cobertura | según el nombre de cada prueba |
+| Escaneo OWASP ZAP | escaneo **pasivo** (`zap-baseline`) del frontend y de la API en ejecución; no ataca ni modifica datos | cabeceras de seguridad, divulgación de información |
 | Reporte y Jira | une las métricas, escribe el resumen del run y envía el JSON a Jira | — |
+
+## Regresión y confirmación
+
+- **Regresión:** cada push, la corrida diaria de las 6:00 de Caracas y cada ejecución manual sin filtro corren la suite completa.
+- **Confirmación:** Actions → CI Booksy (Seguridad) → **Run workflow** → en `filtro` escribe los defectos o ítems corregidos, separados por coma (`D01`, `D07,SEG_CO_05`). Solo corren esas pruebas; el resumen del run indica el modo y el filtro. ZAP no corre en este modo.
 
 Un run en rojo significa que Booksy no compila o que una prueba encontró una falla. Es evidencia, no un error del CI.
 
