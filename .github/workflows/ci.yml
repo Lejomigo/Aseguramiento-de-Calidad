@@ -1,0 +1,296 @@
+# CI de aseguramiento de Booksy UCAB — Equipo 16 (KAN-270)
+#
+# Qué hace en cada push:
+#   1. estatico-backend   compila el backend (.NET 9), busca paquetes NuGet vulnerables
+#                         y repite las búsquedas con grep de la inspección INS-C01.
+#   2. estatico-frontend  instala el frontend, corre npm audit, ESLint (vue + security),
+#                         las búsquedas con grep y el build.
+#   3. pruebas            levanta el backend en http://localhost:5000 y corre las pruebas
+#                         unitarias, de integración y de sistema de tests/ con cobertura.
+#   4. reporte            une las métricas, escribe el resumen del run y, si hay fallas,
+#                         avisa a Jira Automation para crear los tickets (dashboard en vivo).
+#
+# Un run en rojo no es un error del CI: significa que Booksy no compila o que una prueba
+# de seguridad encontró una falla. Esa es la evidencia de la fase dinámica.
+
+name: CI Booksy (Seguridad)
+
+on:
+  push:
+    branches: [main, develop, "feature/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "0 10 * * *" # 06:00 en Caracas: un punto diario para los gráficos de control
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  BACKEND_DIR: project/backend
+  BACKEND_PROJECT: project/backend/backend.csproj
+  FRONTEND_DIR: project/frontend
+  TESTS_DIR: tests
+  DOTNET_VERSION: "9.0.x" # backend.csproj usa net9.0
+  NODE_VERSION: "22"
+  API_URL: http://localhost:5000 # mismo puerto que launchSettings.json y el frontend
+  METRICS: ${{ github.workspace }}/.github/scripts/ci_metrics.py
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+
+jobs:
+  # ---------------------------------------------------------------------------
+  estatico-backend:
+    name: Estático · backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Compilar backend
+        run: dotnet build "$BACKEND_PROJECT" -c Release
+
+      - name: Paquetes NuGet vulnerables (IC-15, SEG-RS)
+        if: always()
+        run: |
+          dotnet list "$BACKEND_PROJECT" package --vulnerable --include-transitive --format json > nuget.json || echo '{}' > nuget.json
+          python3 "$METRICS" nuget nuget.json metrics/nuget.json
+
+      - name: Búsquedas de la inspección en el backend (Anexo B de INS-C01)
+        if: always()
+        run: |
+          c() { (grep -rEo "$1" "${@:2}" --exclude-dir=bin --exclude-dir=obj || true) | wc -l | tr -d ' '; }
+          datos=$( (git ls-files "$BACKEND_DIR/models/data/*.json" | xargs -r grep -ilE '"_?password"' || true) | wc -l | tr -d ' ')
+          python3 "$METRICS" kv metrics/grep-backend.json \
+            "[Authorize] en el backend (SEG-CO-01)=$(c '\[Authorize' "$BACKEND_DIR" --include=*.cs)" \
+            "UseHttpsRedirection (SEG-CO-06)=$(c 'UseHttpsRedirection' "$BACKEND_DIR" --include=*.cs)" \
+            "Contraseña comparada en texto plano (SEG-CO-05)=$(c 'Password *(==|\.Equals\() *password' "$BACKEND_DIR" --include=*.cs)" \
+            "StackTrace en respuestas (SEG-RS-03)=$(c 'StackTrace' "$BACKEND_DIR/controllers" --include=*.cs)" \
+            "Console.WriteLine (SEG-RE-04)=$(c 'Console\.WriteLine' "$BACKEND_DIR" --include=*.cs)" \
+            "Uso de ILogger (SEG-RE-02)=$(c 'ILogger' "$BACKEND_DIR" --include=*.cs)" \
+            "AllowAnyOrigin (SEG-RS-05)=$(c 'AllowAnyOrigin' "$BACKEND_DIR" --include=*.cs)" \
+            "JSON versionados con contraseñas (SEG-CO-08)=$datos"
+          # el subcomando kv guarda un objeto plano; se anida bajo "grep"
+          python3 - <<'PY'
+          import json; p = "metrics/grep-backend.json"
+          d = json.load(open(p)); json.dump({"grep": d}, open(p, "w"), ensure_ascii=False)
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metrics-backend
+          path: metrics/
+
+  # ---------------------------------------------------------------------------
+  estatico-frontend:
+    name: Estático · frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.FRONTEND_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: ${{ env.FRONTEND_DIR }}/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: npm audit (IC-15)
+        if: always()
+        run: |
+          npm audit --json > audit.json || true
+          python3 "$METRICS" audit audit.json "$GITHUB_WORKSPACE/metrics/audit.json"
+
+      - name: ESLint con eslint-plugin-vue y eslint-plugin-security (IC-09, IC-16)
+        if: always()
+        run: |
+          # Booksy no trae ESLint: se instala solo en el runner, sin tocar package.json
+          npm install --no-save --legacy-peer-deps \
+            eslint@9 eslint-plugin-vue@9 eslint-plugin-security@3 typescript-eslint@8 globals@15
+          cat > eslint.ci.config.mjs <<'JS'
+          import pluginVue from 'eslint-plugin-vue';
+          import security from 'eslint-plugin-security';
+          import tseslint from 'typescript-eslint';
+          import globals from 'globals';
+
+          export default [
+            { ignores: ['dist/**', 'node_modules/**'] },
+            ...pluginVue.configs['flat/essential'],
+            security.configs.recommended,
+            {
+              files: ['**/*.vue'],
+              languageOptions: { parserOptions: { parser: tseslint.parser, extraFileExtensions: ['.vue'] } },
+            },
+            {
+              files: ['**/*.{js,vue}'],
+              languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser } },
+              rules: {
+                'no-console': 'warn',
+                'no-eval': 'error',
+                'no-implied-eval': 'error',
+                'vue/no-v-html': 'error',
+              },
+            },
+          ];
+          JS
+          npx eslint -c eslint.ci.config.mjs -f json -o eslint.json "app/**/*.{js,vue}" || true
+          python3 "$METRICS" eslint eslint.json "$GITHUB_WORKSPACE/metrics/eslint.json"
+
+      - name: Búsquedas de la inspección en el frontend (Anexo B de INS-C01)
+        if: always()
+        run: |
+          c() { (grep -rEo "$1" "${@:2}" || true) | wc -l | tr -d ' '; }
+          env_versionado=$( (git ls-files | grep -E '(^|/)\.env$' || true) | wc -l | tr -d ' ')
+          python3 "$METRICS" kv "$GITHUB_WORKSPACE/metrics/grep-frontend.json" \
+            "Guardas router.beforeEach (SEG-CO-02)=$(c 'beforeEach' app/router)" \
+            "localStorage.setItem (SEG-CO-02)=$(c 'localStorage\.setItem' app)" \
+            "URLs http:// fijas (SEG-CO-06)=$(c 'http://' app)" \
+            ".env versionado (SEG-CO-08)=$env_versionado"
+          python3 - <<'PY'
+          import json, os; p = os.path.join(os.environ["GITHUB_WORKSPACE"], "metrics/grep-frontend.json")
+          d = json.load(open(p)); json.dump({"grep": d}, open(p, "w"), ensure_ascii=False)
+          PY
+
+      - name: Build (vue-tsc + vite)
+        run: npm run build
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metrics-frontend
+          path: metrics/
+
+  # ---------------------------------------------------------------------------
+  pruebas:
+    name: Pruebas dinámicas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Buscar proyectos de prueba
+        id: buscar
+        run: |
+          proyectos=$(find "$TESTS_DIR" -name '*.csproj' 2>/dev/null | sort | tr '\n' ' ')
+          echo "proyectos=$proyectos" >> "$GITHUB_OUTPUT"
+          if [ -z "$proyectos" ]; then
+            echo "::notice::Todavía no hay proyectos en $TESTS_DIR/: se omiten las pruebas."
+          fi
+
+      - name: Compilar backend y pruebas
+        if: steps.buscar.outputs.proyectos != ''
+        run: |
+          dotnet build "$BACKEND_PROJECT" -c Release
+          for p in ${{ steps.buscar.outputs.proyectos }}; do dotnet build "$p" -c Release; done
+
+      - name: Levantar el backend
+        if: steps.buscar.outputs.proyectos != ''
+        working-directory: ${{ env.BACKEND_DIR }}
+        run: |
+          # Los repositorios leen models/data/*.json con rutas relativas: se arranca desde el backend.
+          dll=$(ls bin/Release/*/backend.dll | head -n 1)
+          ASPNETCORE_URLS="$API_URL" ASPNETCORE_ENVIRONMENT=Development \
+            nohup dotnet "$dll" > "$GITHUB_WORKSPACE/server.log" 2>&1 &
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$API_URL/" || true)
+            if [ "$code" != "000" ]; then echo "Backend arriba (HTTP $code)"; exit 0; fi
+            sleep 2
+          done
+          echo "::error::El backend no arrancó en 60 s (registrar como defecto en Jira)"
+          tail -n 50 "$GITHUB_WORKSPACE/server.log"
+          exit 1
+
+      - name: Ejecutar pruebas
+        id: test
+        if: steps.buscar.outputs.proyectos != ''
+        continue-on-error: true
+        env:
+          BOOKSY_API_URL: ${{ env.API_URL }}
+        run: |
+          rc=0
+          for p in ${{ steps.buscar.outputs.proyectos }}; do
+            nombre=$(basename "$p" .csproj)
+            dotnet test "$p" -c Release --no-build \
+              --logger "trx;LogFileName=$nombre.trx" \
+              --results-directory TestResults \
+              --collect:"XPlat Code Coverage" || rc=1
+          done
+          exit $rc
+
+      - name: Métricas de las pruebas
+        if: always()
+        run: |
+          mkdir -p TestResults
+          python3 "$METRICS" trx TestResults metrics/tests.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metrics-pruebas
+          path: metrics/
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultados-pruebas
+          retention-days: 14
+          path: |
+            TestResults/
+            server.log
+
+      - name: Marcar el job si hubo fallas
+        if: steps.test.outcome == 'failure'
+        run: |
+          echo "::warning::Hay pruebas que fallan: son fallas de Booksy; Jira las recibe en el job reporte."
+          exit 1
+
+  # ---------------------------------------------------------------------------
+  reporte:
+    name: Reporte y Jira
+    runs-on: ubuntu-latest
+    needs: [estatico-backend, estatico-frontend, pruebas]
+    if: always()
+    env:
+      RESULT_BACKEND: ${{ needs.estatico-backend.result }}
+      RESULT_FRONTEND: ${{ needs.estatico-frontend.result }}
+      RESULT_PRUEBAS: ${{ needs.pruebas.result }}
+      COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+      JIRA_WEBHOOK_URL: ${{ secrets.JIRA_WEBHOOK_URL }}
+      JIRA_WEBHOOK_TOKEN: ${{ secrets.JIRA_WEBHOOK_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: metrics-*
+          path: metrics
+          merge-multiple: true
+
+      - name: Unir métricas y escribir el resumen
+        run: python3 "$METRICS" merge metrics ci-report.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-report
+          path: ci-report.json
+
+      - name: Enviar a Jira Automation
+        if: env.JIRA_WEBHOOK_URL != '' && github.event_name != 'pull_request'
+        run: python3 "$METRICS" notify ci-report.json

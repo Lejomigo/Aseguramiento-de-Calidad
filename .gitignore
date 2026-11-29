@@ -1,0 +1,15 @@
+# .NET
+bin/
+obj/
+TestResults/
+*.user
+.idea/
+.vs/
+# Node
+node_modules/
+dist/
+# Sistema
+.DS_Store
+Thumbs.db
+# Generados por el CI
+project/frontend/eslint.ci.config.mjs
