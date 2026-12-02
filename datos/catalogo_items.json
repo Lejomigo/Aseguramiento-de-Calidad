@@ -1,0 +1,221 @@
+{
+  "fuente": "KAN-256 Tabla de especificaciones de Seguridad (36 ítems en el banco, 34 seleccionados)",
+  "items": [
+    {
+      "id": "SEG-CO-01",
+      "subcaracteristica": "Confidencialidad",
+      "pregunta": "Cada endpoint que devuelve datos de un usuario exige autenticación y comprueba que quien llama es el dueño de esos datos",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-CO-02",
+      "subcaracteristica": "Confidencialidad",
+      "pregunta": "Las reglas de autorización se aplican en el backend y no dependen de valores que controla el cliente, como indicadores en localStorage",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-CO-03",
+      "subcaracteristica": "Confidencialidad",
+      "pregunta": "Las respuestas devuelven solo los campos necesarios, sin contraseñas ni datos de otros usuarios",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-CO-04",
+      "subcaracteristica": "Confidencialidad",
+      "pregunta": "Los datos sensibles (credenciales, tokens de sesión, correo) no viajan en la URL ni en la query string",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-CO-05",
+      "subcaracteristica": "Confidencialidad",
+      "pregunta": "Las contraseñas se guardan con una función de derivación de claves aprobada, nunca en texto claro",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-CO-06",
+      "subcaracteristica": "Confidencialidad",
+      "pregunta": "Toda conexión entre el cliente y el servidor usa TLS, sin volver a HTTP sin cifrar",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-CO-07",
+      "subcaracteristica": "Confidencialidad",
+      "pregunta": "Los servicios expuestos usan certificados TLS de confianza pública",
+      "seleccionado": false
+    },
+    {
+      "id": "SEG-CO-08",
+      "subcaracteristica": "Confidencialidad",
+      "pregunta": "Las credenciales y los secretos del backend se gestionan con una solución de secretos, fuera del código y del repositorio",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-IN-01",
+      "subcaracteristica": "Integridad",
+      "pregunta": "Solo el dueño puede modificar o borrar sus datos (perfil, libros, compras, cuenta)",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-IN-02",
+      "subcaracteristica": "Integridad",
+      "pregunta": "Se impide que el cliente fije campos no previstos (asignación masiva), como el vendedor o el precio de un libro",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-IN-03",
+      "subcaracteristica": "Integridad",
+      "pregunta": "Las entradas se validan en el backend con reglas positivas (formato, rango, longitud), sin depender del frontend",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-IN-04",
+      "subcaracteristica": "Integridad",
+      "pregunta": "Una operación de varios pasos (registrar la compra, quitar el libro del catálogo, registrar la venta) se completa entera o se revierte si falla un paso",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-IN-05",
+      "subcaracteristica": "Integridad",
+      "pregunta": "Un recurso único, como un libro, no puede comprarse dos veces con solicitudes simultáneas",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-NR-01",
+      "subcaracteristica": "No repudio",
+      "pregunta": "Cada compra y venta deja un registro con comprador, vendedor, libro, monto y fecha que permita probar después que ocurrió",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-NR-02",
+      "subcaracteristica": "No repudio",
+      "pregunta": "Los registros de las compras y ventas están protegidos contra acceso no autorizado y contra modificación",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-RE-01",
+      "subcaracteristica": "Responsabilidad",
+      "pregunta": "Se registran todas las operaciones de autenticación, exitosas y fallidas",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-RE-02",
+      "subcaracteristica": "Responsabilidad",
+      "pregunta": "Cada entrada de registro incluye cuándo, dónde, quién y qué",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-RE-03",
+      "subcaracteristica": "Responsabilidad",
+      "pregunta": "Se registran los intentos de autorización fallidos y los intentos de saltar controles",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-RE-04",
+      "subcaracteristica": "Responsabilidad",
+      "pregunta": "Los registros excluyen credenciales y datos sensibles",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-RE-05",
+      "subcaracteristica": "Responsabilidad",
+      "pregunta": "Existe un inventario documentado de qué se registra, dónde y por cuánto tiempo",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-AU-01",
+      "subcaracteristica": "Autenticidad",
+      "pregunta": "Al iniciar sesión, el servidor emite un token de sesión generado dinámicamente y lo verifica en cada solicitud",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-AU-02",
+      "subcaracteristica": "Autenticidad",
+      "pregunta": "Se genera un token nuevo en cada autenticación y se termina el anterior",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-AU-03",
+      "subcaracteristica": "Autenticidad",
+      "pregunta": "Compradores y vendedores se autentican por vías documentadas con los mismos controles",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-AU-04",
+      "subcaracteristica": "Autenticidad",
+      "pregunta": "Existe autenticación multifactor",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-AU-05",
+      "subcaracteristica": "Autenticidad",
+      "pregunta": "Se exige una contraseña de al menos 8 caracteres",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-AU-06",
+      "subcaracteristica": "Autenticidad",
+      "pregunta": "Las contraseñas nuevas se comparan con una lista de contraseñas comunes",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-AU-07",
+      "subcaracteristica": "Autenticidad",
+      "pregunta": "El cambio de contraseña exige la contraseña actual y la nueva",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-AU-08",
+      "subcaracteristica": "Autenticidad",
+      "pregunta": "Los mensajes de error del registro y del inicio de sesión no revelan si un correo está registrado",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-AU-09",
+      "subcaracteristica": "Autenticidad",
+      "pregunta": "Existe un proceso seguro para recuperar una contraseña olvidada",
+      "seleccionado": false
+    },
+    {
+      "id": "SEG-RS-01",
+      "subcaracteristica": "Resistencia",
+      "pregunta": "Hay límite de intentos o bloqueo contra la fuerza bruta en el inicio de sesión",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-RS-02",
+      "subcaracteristica": "Resistencia",
+      "pregunta": "Hay limitación de tasa contra llamadas excesivas a funciones sensibles",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-RS-03",
+      "subcaracteristica": "Resistencia",
+      "pregunta": "Ante un error inesperado se devuelve un mensaje genérico, sin traza de pila ni detalles internos",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-RS-04",
+      "subcaracteristica": "Resistencia",
+      "pregunta": "La aplicación falla de forma segura, sin procesar una transacción cuando un paso falla",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-RS-05",
+      "subcaracteristica": "Resistencia",
+      "pregunta": "CORS solo admite orígenes fijos y conocidos",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-CC-01",
+      "subcaracteristica": "Transversal",
+      "pregunta": "Los controladores reciben sus dependencias por inyección en el constructor, para poder probar los controles de forma aislada",
+      "seleccionado": true
+    },
+    {
+      "id": "SEG-CC-02",
+      "subcaracteristica": "Transversal",
+      "pregunta": "Hay pruebas unitarias automatizadas para los controles de seguridad",
+      "seleccionado": true
+    }
+  ]
+}

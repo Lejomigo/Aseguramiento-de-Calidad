@@ -35,6 +35,11 @@ NIVELES = [
     (re.compile(r"sistema|system|e2e", re.I), "sistema"),
 ]
 ITEM_RE = re.compile(r"SEG[_-]?([A-Z]{2})[_-]?(\d{2})")
+# Valores del campo desplegable "Subcaracterística" de Jira (proyecto KAN)
+SUBCARACTERISTICA = {
+    "CO": "Confidencialidad", "IN": "Integridad", "NR": "No Repudio",
+    "RE": "Responsabilidad", "AU": "Autenticidad", "RS": "Resistencia",
+}
 DEFECTO_RE = re.compile(r"(?:^|[_.\s])D[_-]?(\d{2})(?=[_.\s(]|$)")
 
 
@@ -153,6 +158,7 @@ def cmd_trx(results_dir, out):
     total = {"total": 0, "passed": 0, "failed": 0, "skipped": 0}
     por_nivel = {}
     por_item = {}
+    resultados = []
     fallas = []
     archivos = glob.glob(os.path.join(results_dir, "**", "*.trx"), recursive=True)
     for trx in archivos:
@@ -164,6 +170,7 @@ def cmd_trx(results_dir, out):
             nivel = _nivel(nombre)
             m = ITEM_RE.search(nombre)
             item = f"SEG-{m.group(1)}-{m.group(2)}" if m else "sin-item"
+            subcar = SUBCARACTERISTICA.get(m.group(1)) if m else None
             d = DEFECTO_RE.search(nombre)
             defecto = f"D-{d.group(1)}" if d else None
 
@@ -173,6 +180,8 @@ def cmd_trx(results_dir, out):
                 fila = tabla.setdefault(clave, {"total": 0, "passed": 0, "failed": 0, "skipped": 0})
                 fila["total"] += 1
                 fila[estado] += 1
+            resultados.append({"name": nombre, "item": item, "subcaracteristica": subcar,
+                               "level": nivel, "defect": defecto, "outcome": estado})
 
             if estado == "failed":
                 msg_el = r.find(".//t:ErrorInfo/t:Message", TRX_NS)
@@ -184,7 +193,11 @@ def cmd_trx(results_dir, out):
                     "shortName": nombre.rsplit(".", 1)[-1][:120],
                     "level": nivel,
                     "item": item,
+                    "subcaracteristica": subcar or "",
                     "defect": defecto,
+                    # para la regla de Jira: etiqueta y texto siempre con valor
+                    "defectLabel": defecto or "hallazgo-nuevo",
+                    "defectText": defecto or "ninguno (hallazgo nuevo de la fase dinámica)",
                     "message": mensaje[:500],
                 })
 
@@ -194,12 +207,15 @@ def cmd_trx(results_dir, out):
         lineas = [float(ET.parse(p).getroot().get("line-rate", 0)) for p in xml]
         cobertura = round(100 * max(lineas), 1)
 
+    ejecutadas = total["passed"] + total["failed"]
     _save(out, {"tests": {
         "present": bool(archivos),
         **total,
+        "passRate": round(100 * total["passed"] / ejecutadas, 1) if ejecutadas else None,
         "byLevel": por_nivel,
         "byItem": por_item,
         "lineCoverage": cobertura,
+        "results": resultados,
     }, "failedTests": fallas})
 
 
@@ -270,6 +286,7 @@ def _resumen(r):
         "| Grupo | Métrica | Valor |",
         "|---|---|---|",
         f"| Pruebas | Ejecutadas / pasan / fallan / omitidas | {t.get('total', 0)} / {t.get('passed', 0)} / {t.get('failed', 0)} / {t.get('skipped', 0)} |",
+        f"| Pruebas | Aprobadas (de las ejecutadas) | {t.get('passRate') if t.get('passRate') is not None else 'n/d'} % |",
         f"| Pruebas | Cobertura de líneas | {t.get('lineCoverage') if t.get('lineCoverage') is not None else 'n/d'} % |",
         f"| npm audit | Críticas / altas / moderadas | {a.get('critical', 0)} / {a.get('high', 0)} / {a.get('moderate', 0)} |",
         f"| NuGet | Paquetes vulnerables | {n.get('packages', 0)} |",

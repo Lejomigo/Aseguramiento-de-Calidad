@@ -1,0 +1,146 @@
+{
+  "fuente": "Informe de inspección INS-C01 (09/11/2026). Mayor = severidad 4 o 5.",
+  "lineas_inspeccionadas": 2481,
+  "defectos": [
+    {
+      "id": "D-01",
+      "titulo": "Contraseñas en texto plano",
+      "subcaracteristica": "Confidencialidad",
+      "severidad": 5,
+      "mayor": true
+    },
+    {
+      "id": "D-02",
+      "titulo": "La API devuelve la contraseña",
+      "subcaracteristica": "Confidencialidad",
+      "severidad": 5,
+      "mayor": true
+    },
+    {
+      "id": "D-03",
+      "titulo": "Backend sin autenticación",
+      "subcaracteristica": "Autenticidad",
+      "severidad": 5,
+      "mayor": true
+    },
+    {
+      "id": "D-04",
+      "titulo": "Se puede comprar o anular compras en nombre de otro",
+      "subcaracteristica": "Integridad",
+      "severidad": 5,
+      "mayor": true
+    },
+    {
+      "id": "D-05",
+      "titulo": "Sesión solo en localStorage",
+      "subcaracteristica": "Autenticidad",
+      "severidad": 4,
+      "mayor": true
+    },
+    {
+      "id": "D-06",
+      "titulo": "Rutas sin guardas",
+      "subcaracteristica": "Autenticidad",
+      "severidad": 4,
+      "mayor": true
+    },
+    {
+      "id": "D-07",
+      "titulo": "Errores con traza de la pila",
+      "subcaracteristica": "Confidencialidad",
+      "severidad": 4,
+      "mayor": true
+    },
+    {
+      "id": "D-08",
+      "titulo": "El inicio de sesión revela qué correos existen",
+      "subcaracteristica": "Confidencialidad",
+      "severidad": 4,
+      "mayor": true
+    },
+    {
+      "id": "D-09",
+      "titulo": "Correo UCAB validado solo en el frontend",
+      "subcaracteristica": "Autenticidad",
+      "severidad": 4,
+      "mayor": true
+    },
+    {
+      "id": "D-10",
+      "titulo": "Falta el endpoint de inicio de sesión del vendedor",
+      "subcaracteristica": "Autenticidad",
+      "severidad": 4,
+      "mayor": true
+    },
+    {
+      "id": "D-11",
+      "titulo": "Datos de usuarios con contraseñas en el repositorio",
+      "subcaracteristica": "Confidencialidad",
+      "severidad": 4,
+      "mayor": true
+    },
+    {
+      "id": "D-12",
+      "titulo": "Dependencias con vulnerabilidades",
+      "subcaracteristica": "Resistencia",
+      "severidad": 4,
+      "mayor": true
+    },
+    {
+      "id": "D-13",
+      "titulo": "Sin validación de entradas en el backend",
+      "subcaracteristica": "Integridad",
+      "severidad": 3,
+      "mayor": false
+    },
+    {
+      "id": "D-14",
+      "titulo": "Escrituras JSON sin bloqueo ni transacción",
+      "subcaracteristica": "Integridad",
+      "severidad": 3,
+      "mayor": false
+    },
+    {
+      "id": "D-15",
+      "titulo": "Sin registro de quién hace cada operación",
+      "subcaracteristica": "No repudio y responsabilidad",
+      "severidad": 3,
+      "mayor": false
+    },
+    {
+      "id": "D-16",
+      "titulo": "Sin límite de intentos de inicio de sesión",
+      "subcaracteristica": "Resistencia",
+      "severidad": 3,
+      "mayor": false
+    },
+    {
+      "id": "D-17",
+      "titulo": "Sin HTTPS",
+      "subcaracteristica": "Confidencialidad",
+      "severidad": 3,
+      "mayor": false
+    },
+    {
+      "id": "D-18",
+      "titulo": ".env con credenciales versionado",
+      "subcaracteristica": "Confidencialidad",
+      "severidad": 3,
+      "mayor": false
+    },
+    {
+      "id": "D-19",
+      "titulo": "Restos de depuración",
+      "subcaracteristica": "Construcción con calidad",
+      "severidad": 2,
+      "mayor": false
+    },
+    {
+      "id": "D-20",
+      "titulo": "El controlador se salta las capas del DAS",
+      "subcaracteristica": "Construcción con calidad",
+      "severidad": 2,
+      "mayor": false
+    }
+  ]
+}

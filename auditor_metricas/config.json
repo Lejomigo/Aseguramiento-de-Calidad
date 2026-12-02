@@ -1,0 +1,46 @@
+{
+  "_nota": "Configuración de A5 auditor-métricas. Ajustar con el líder de métricas: claves de los tickets padre, ticket del corte y umbrales (copiados del plan de métricas).",
+  "proyecto": "KAN",
+  "padres": {
+    "entrega1": "KAN-36",
+    "inspeccion": "KAN-258",
+    "fallas_ci": "KAN-267"
+  },
+  "ticket_corte": null,
+  "campos": {
+    "subcaracteristica": "Subcaracterística",
+    "severidad": "Severidad",
+    "revision_ia": "Revision IA",
+    "matriz": "Matriz",
+    "criterio": "Criterio"
+  },
+  "tecnicas": ["inspeccion", "walkthrough", "unitarias", "integracion", "sistema"],
+  "umbrales": {
+    "M-01": {"operador": ">=", "valor": 80},
+    "M-05": {"operador": ">=", "valor": 70},
+    "M-07": {"operador": ">=", "valor": 90},
+    "M-08": {"operador": "<", "valor": 1},
+    "M-09": {"operador": ">=", "valor": 100},
+    "M-12": {"operador": "<", "valor": 5},
+    "M-13": {"operador": ">=", "valor": 75},
+    "M-14a": {"operador": ">=", "valor": 100},
+    "M-14b": {"operador": ">=", "valor": 100},
+    "M-16": {"operador": ">=", "valor": 100},
+    "M-17": {"operador": ">=", "valor": 80},
+    "M-19": {"operador": ">=", "valor": 80},
+    "M-20": {"operador": ">=", "valor": 100},
+    "COB-34": {"operador": ">=", "valor": 100},
+    "IA-RECHAZO": {"operador": "<=", "valor": null, "_nota": "umbral a definir con el profesor (documento de arquitectura)"}
+  },
+  "lineas_base": {
+    "_fuente": "Plan de métricas, tabla de líneas base (PACS, inspección y walkthrough)",
+    "M-01": "ERS 66,5 %; DAS 50,0 %",
+    "M-03": "General 3,45; HU 8,00",
+    "M-04": "r = −0,05 en RF (n = 18)",
+    "M-05": "90,6 % (240 de 265 celdas)",
+    "M-08": "8,1 por cada mil líneas (20 defectos en 2.481 líneas)",
+    "M-09": "100 % (26 de 26 archivos)",
+    "M-11": "Aporte 30 % (6 de 20); coincidencia 20 % (4 de 20)",
+    "M-13": "66,7 % (8 aclaradas de 12; 4 pendientes sin responsable)"
+  }
+}

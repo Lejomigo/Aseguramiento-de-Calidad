@@ -1,0 +1,68 @@
+# Corte de métricas · Booksy UCAB (Seguridad)
+
+**Equipo 16** · Fecha de corte: **{{ r.fecha }}** · Fuente: {{ origen }} · Generado: {{ generado }}
+Pieza A5 auditor-métricas (Python, sin IA). Tickets leídos: {{ r.conteos.tickets }} · defectos de la entrega 1: {{ r.conteos.entrega1 }} · fallas del CI: {{ r.conteos.fallas_ci }} · casos de prueba: {{ r.conteos.casos }} · resultados de pruebas del CI: {{ r.conteos.resultados_ci }}
+
+**Cumplen su umbral {{ r.cumplen }} de {{ r.con_umbral }}** métricas que tienen umbral evaluable.
+{% if r.campos_faltantes %}
+
+> Campos de Jira no encontrados: {{ r.campos_faltantes | join(", ") }}. Las métricas que dependen de ellos salen incompletas.
+{% endif %}
+
+## Métricas del plan
+
+| Código | Métrica | Valor | Umbral | Cumple | Fuente |
+|---|---|---|---|---|---|
+{% for f in r.metricas %}
+| {{ f.codigo }} | {{ f.nombre }} | {{ f | valor }} | {{ f.umbral }} | {% if f.cumple is none %}—{% elif f.cumple %}✅{% else %}❌{% endif %} | {{ f.fuente }} |
+{% endfor %}
+
+### Notas
+
+{% for f in r.metricas if f.nota %}
+- **{{ f.codigo }}:** {{ f.nota }}
+{% endfor %}
+
+## Revisión de la IA (campo Revision IA)
+
+| Revisados | Aceptados | Corregidos | Rechazados | Tasa de aceptación | Tasa de corrección | Tasa de rechazo |
+|---|---|---|---|---|---|---|
+| {{ r.ia.revisados }} | {{ r.ia.aceptados }} | {{ r.ia.corregidos }} | {{ r.ia.rechazados }} | {{ r.ia.tasa_aceptacion if r.ia.tasa_aceptacion is not none else "—" }} % | {{ r.ia.tasa_correccion if r.ia.tasa_correccion is not none else "—" }} % | {{ r.ia.tasa_rechazo if r.ia.tasa_rechazo is not none else "—" }} % |
+{% if r.ia.por_agente %}
+
+| Agente | Aceptados | Corregidos | Rechazados | Tasa de rechazo |
+|---|---|---|---|---|
+{% for agente, v in r.ia.por_agente.items() %}
+| {{ agente }} | {{ v.aceptado or 0 }} | {{ v.corregido or 0 }} | {{ v.rechazado or 0 }} | {{ v.tasa_rechazo }} % |
+{% endfor %}
+{% endif %}
+
+Tasa de rechazo = Rechazado ÷ (Aceptado + Corregido + Rechazado) × 100. Las fallas del CI (A3) no cuentan; los tickets sin Revision IA quedan fuera.
+
+## Indicadores de Seguridad (IND-*)
+
+Aproximación por ítem: A = ítems asociados cuyas pruebas pasan todas; B = ítems asociados con al menos una prueba ejecutada.
+
+| Indicador | Subcaracterística | Nombre | Valor (0 a 1) | Ítems evaluados | Ítems conformes |
+|---|---|---|---|---|---|
+{% for i in r.indicadores %}
+| {{ i.id }} | {{ i.subcaracteristica }} | {{ i.nombre }} | {{ i.valor if i.valor is not none else "sin datos" }} | {{ i.evaluados | length }} de {{ i["items"] | length }} | {{ i.conformes | join(", ") or "—" }} |
+{% endfor %}
+{% set m02 = (r.metricas | selectattr("codigo", "equalto", "M-02") | first).detalle %}
+
+## Distribución de defectos (M-02)
+
+{% for titulo, clave in [("Entrega 1 por criterio", "entrega1_por_criterio"), ("Entrega 1 por severidad", "entrega1_por_severidad"), ("Entrega 1 por matriz", "entrega1_por_matriz"), ("Inspección por subcaracterística", "inspeccion_por_subcaracteristica"), ("Fallas del CI por subcaracterística", "fallas_ci_por_subcaracteristica")] %}
+{% if m02[clave] %}
+**{{ titulo }}**
+
+| Grupo | N.º | % | Se prioriza (> 30 %) |
+|---|---|---|---|
+{% for g in m02[clave] %}
+| {{ g.grupo }} | {{ g.n }} | {{ g.pct }} % | {{ "sí" if g.prioriza else "" }} |
+{% endfor %}
+
+{% endif %}
+{% endfor %}
+---
+*Generado automáticamente por `auditor_metricas/auditor_metricas.py`. Fórmulas y umbrales: plan de métricas del Equipo 16 (`auditor_metricas/config.json`).*

@@ -1,0 +1,123 @@
+{
+  "fuente": "KAN-256 Tabla de especificaciones, Dimensiones e indicadores (X = A ÷ B, de 0 a 1). SEG-CO-07 y SEG-AU-09 están excluidos.",
+  "indicadores": [
+    {
+      "id": "IND-CO1",
+      "subcaracteristica": "Confidencialidad",
+      "nombre": "Controlabilidad de acceso",
+      "items": [
+        "SEG-CO-01",
+        "SEG-CO-02",
+        "SEG-CO-03",
+        "SEG-CO-04"
+      ]
+    },
+    {
+      "id": "IND-CO2",
+      "subcaracteristica": "Confidencialidad",
+      "nombre": "Corrección del cifrado de datos",
+      "items": [
+        "SEG-CO-05",
+        "SEG-CO-06"
+      ]
+    },
+    {
+      "id": "IND-CO3",
+      "subcaracteristica": "Confidencialidad",
+      "nombre": "Robustez del algoritmo criptográfico",
+      "items": [
+        "SEG-CO-05",
+        "SEG-CO-06",
+        "SEG-CO-08"
+      ]
+    },
+    {
+      "id": "IND-IN1",
+      "subcaracteristica": "Integridad",
+      "nombre": "Integridad de los datos",
+      "items": [
+        "SEG-IN-01",
+        "SEG-IN-02"
+      ]
+    },
+    {
+      "id": "IND-IN2",
+      "subcaracteristica": "Integridad",
+      "nombre": "Prevención de corrupción de datos internos",
+      "items": [
+        "SEG-IN-03",
+        "SEG-IN-04",
+        "SEG-IN-05"
+      ]
+    },
+    {
+      "id": "IND-NR1",
+      "subcaracteristica": "No repudio",
+      "nombre": "Uso de firma digital",
+      "items": [
+        "SEG-NR-01",
+        "SEG-NR-02"
+      ]
+    },
+    {
+      "id": "IND-RE1",
+      "subcaracteristica": "Responsabilidad",
+      "nombre": "Completitud de la traza de auditoría de usuarios",
+      "items": [
+        "SEG-RE-01",
+        "SEG-RE-02",
+        "SEG-RE-03",
+        "SEG-RE-04"
+      ]
+    },
+    {
+      "id": "IND-RE2",
+      "subcaracteristica": "Responsabilidad",
+      "nombre": "Retención de los registros del sistema",
+      "items": [
+        "SEG-RE-05"
+      ]
+    },
+    {
+      "id": "IND-AU1",
+      "subcaracteristica": "Autenticidad",
+      "nombre": "Suficiencia del mecanismo de autenticación",
+      "items": [
+        "SEG-AU-01",
+        "SEG-AU-02",
+        "SEG-AU-03",
+        "SEG-AU-04"
+      ]
+    },
+    {
+      "id": "IND-AU2",
+      "subcaracteristica": "Autenticidad",
+      "nombre": "Conformidad con las reglas de autenticación",
+      "items": [
+        "SEG-AU-05",
+        "SEG-AU-06",
+        "SEG-AU-07",
+        "SEG-AU-08"
+      ]
+    },
+    {
+      "id": "IND-RS1",
+      "subcaracteristica": "Resistencia",
+      "nombre": "Funciones sensibles con control antiautomatización",
+      "items": [
+        "SEG-RS-01",
+        "SEG-RS-02"
+      ]
+    },
+    {
+      "id": "IND-RS2",
+      "subcaracteristica": "Resistencia",
+      "nombre": "Manejadores de error seguros",
+      "items": [
+        "SEG-RS-03",
+        "SEG-RS-04",
+        "SEG-RS-05"
+      ]
+    }
+  ]
+}

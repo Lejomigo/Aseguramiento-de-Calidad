@@ -1,0 +1,76 @@
+# A5 auditor-métricas: lee Jira (y el ci-report del último CI), calcula las métricas del plan
+# con Python y deja el corte en CSV, Markdown y HTML; si la variable TICKET_CORTE tiene la clave
+# del ticket "Corte de métricas", también deja ahí la tabla como comentario.
+#
+# Corre al terminar cada run del CI, cada lunes a las 07:00 de Caracas y a mano (Run workflow).
+
+name: A5 auditor-métricas (Jira → Python → corte)
+
+on:
+  workflow_run:
+    workflows: ["CI Booksy (Seguridad)"]
+    types: [completed]
+  schedule:
+    - cron: "0 11 * * 1" # lunes 07:00 en Caracas
+  workflow_dispatch:
+    inputs:
+      comentar:
+        description: "Dejar el corte como comentario en el ticket TICKET_CORTE de Jira"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  actions: read # para descargar el ci-report del CI
+
+concurrency:
+  group: metricas
+  cancel-in-progress: true
+
+jobs:
+  corte:
+    name: Calcular el corte de métricas
+    runs-on: ubuntu-latest
+    env:
+      JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+      JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+      TICKET_CORTE: ${{ vars.TICKET_CORTE }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install "jinja2==3.1.*"
+
+      - name: Descargar el ci-report del último run del CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_DEL_EVENTO: ${{ github.event.workflow_run.id }}
+        run: |
+          run_id="$RUN_DEL_EVENTO"
+          if [ -z "$run_id" ]; then
+            run_id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --limit 1 --json databaseId -q '.[0].databaseId')
+          fi
+          gh run download "$run_id" -R "$GITHUB_REPOSITORY" -n ci-report -D ci \
+            || echo "::warning::No se encontró el ci-report; las métricas que dependen de las pruebas saldrán incompletas"
+
+      - name: Esperar a que Jira termine de crear las fallas
+        if: github.event_name == 'workflow_run'
+        run: sleep 45
+
+      - name: Calcular el corte
+        env:
+          COMENTAR: ${{ github.event_name != 'workflow_dispatch' || inputs.comentar }}
+        run: |
+          args=()
+          [ -f ci/ci-report.json ] && args+=(--ci ci/ci-report.json)
+          if [ "$COMENTAR" = "true" ] && [ -n "$TICKET_CORTE" ]; then args+=(--comentar "$TICKET_CORTE"); fi
+          python auditor_metricas/auditor_metricas.py "${args[@]}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: corte-metricas
+          path: auditor_metricas/salida/
+          retention-days: 90

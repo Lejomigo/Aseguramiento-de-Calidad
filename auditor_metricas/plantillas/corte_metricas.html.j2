@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Corte de métricas · Booksy UCAB · {{ r.fecha }}</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 1000px; margin: 2rem auto; padding: 0 1rem; color: #1f2328; line-height: 1.5; }
+  h1 { font-size: 1.6rem; margin-bottom: .2rem; }
+  h2 { margin-top: 2rem; border-bottom: 1px solid #d0d7de; padding-bottom: .3rem; }
+  .meta { color: #59636e; font-size: .9rem; }
+  .resumen { background: #f6f8fa; border: 1px solid #d0d7de; border-radius: 6px; padding: .6rem 1rem; }
+  table { border-collapse: collapse; width: 100%; margin: .8rem 0; font-size: .9rem; }
+  th, td { border: 1px solid #d0d7de; padding: .35rem .55rem; text-align: left; vertical-align: top; }
+  th { background: #f6f8fa; }
+  .ok { color: #1a7f37; font-weight: 600; }
+  .no { color: #cf222e; font-weight: 600; }
+  .nota { color: #59636e; font-size: .85rem; }
+  footer { margin-top: 2.5rem; color: #59636e; font-size: .85rem; }
+</style>
+</head>
+<body>
+<h1>Corte de métricas · Booksy UCAB (Seguridad)</h1>
+<p class="meta">Equipo 16 · Corte {{ r.fecha }} · Fuente: {{ origen }} · Generado {{ generado }} · A5 auditor-métricas (Python, sin IA)</p>
+<p class="resumen">Cumplen su umbral <strong>{{ r.cumplen }} de {{ r.con_umbral }}</strong> métricas con umbral evaluable · {{ r.conteos.tickets }} tickets leídos · {{ r.conteos.fallas_ci }} fallas del CI · {{ r.conteos.casos }} casos de prueba · {{ r.conteos.resultados_ci }} resultados de pruebas.</p>
+
+<h2>Métricas del plan</h2>
+<table>
+  <tr><th>Código</th><th>Métrica</th><th>Valor</th><th>Umbral</th><th>Cumple</th><th>Fuente y nota</th></tr>
+  {% for f in r.metricas %}
+  <tr>
+    <td>{{ f.codigo }}</td><td>{{ f.nombre }}</td><td>{{ f | valor }}</td><td>{{ f.umbral }}</td>
+    <td>{% if f.cumple is none %}—{% elif f.cumple %}<span class="ok">sí</span>{% else %}<span class="no">no</span>{% endif %}</td>
+    <td>{{ f.fuente }}{% if f.nota %}<br><span class="nota">{{ f.nota }}</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+<h2>Revisión de la IA</h2>
+<table>
+  <tr><th>Revisados</th><th>Aceptados</th><th>Corregidos</th><th>Rechazados</th><th>Aceptación</th><th>Corrección</th><th>Rechazo</th></tr>
+  <tr><td>{{ r.ia.revisados }}</td><td>{{ r.ia.aceptados }}</td><td>{{ r.ia.corregidos }}</td><td>{{ r.ia.rechazados }}</td>
+      <td>{{ r.ia.tasa_aceptacion if r.ia.tasa_aceptacion is not none else "—" }} %</td>
+      <td>{{ r.ia.tasa_correccion if r.ia.tasa_correccion is not none else "—" }} %</td>
+      <td>{{ r.ia.tasa_rechazo if r.ia.tasa_rechazo is not none else "—" }} %</td></tr>
+</table>
+<p class="nota">Tasa de rechazo = Rechazado ÷ (Aceptado + Corregido + Rechazado) × 100. Las fallas del CI no cuentan; los tickets sin Revision IA quedan fuera.</p>
+
+<h2>Indicadores de Seguridad (IND-*)</h2>
+<p class="nota">Aproximación por ítem: A = ítems asociados cuyas pruebas pasan todas; B = ítems asociados con al menos una prueba ejecutada.</p>
+<table>
+  <tr><th>Indicador</th><th>Subcaracterística</th><th>Nombre</th><th>Valor</th><th>Evaluados</th><th>Conformes</th></tr>
+  {% for i in r.indicadores %}
+  <tr><td>{{ i.id }}</td><td>{{ i.subcaracteristica }}</td><td>{{ i.nombre }}</td>
+      <td>{{ i.valor if i.valor is not none else "sin datos" }}</td><td>{{ i.evaluados | length }} de {{ i["items"] | length }}</td>
+      <td>{{ i.conformes | join(", ") or "—" }}</td></tr>
+  {% endfor %}
+</table>
+
+<footer>Generado automáticamente por <code>auditor_metricas/auditor_metricas.py</code>. Fórmulas y umbrales del plan de métricas del Equipo 16 (<code>config.json</code>).</footer>
+</body>
+</html>
