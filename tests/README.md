@@ -45,6 +45,31 @@ Las pruebas de responsabilidad leen el log del backend (`server.log`), cuya ruta
 
 \* Posible hallazgo nuevo, a confirmar con el CI. `RegisterBuyer` busca duplicados con `ExistsBuyer("_email", ...)`, pero la propiedad de C# se llama `Email`: la reflexión no la encuentra y el duplicado pasa. En el walkthrough (W-08) el autor dijo lo contrario.
 
+## Casos de prueba completos (KAN-263)
+
+La casuística completa son 39 casos, CP-01 a CP-39, registrados como subtareas de KAN-263 (CP-01 a CP-38 en KAN-314 a KAN-351; CP-39 pendiente de crear). Cada subtarea lleva el nombre exacto de su prueba. Los 13 casos de arriba son CP-01 a CP-13. De los 26 nuevos, 24 están automatizados en estos archivos:
+
+| Archivo | Casos |
+|---|---|
+| `Unitarias/ValidacionServicioTests.cs` | CP-23 (SEG-IN-03, D-13), CP-33 (SEG-AU-05), CP-34 (SEG-AU-06) |
+| `Unitarias/DisenoTests.cs` | CP-38 (SEG-CC-01, D-20) |
+| `Integracion/AutorizacionApiTests.cs` | CP-14 (SEG-CO-01, D-03), CP-17 (SEG-CO-04) |
+| `Integracion/IntegridadApiTests.cs` | CP-19 (SEG-IN-01, D-04), CP-20 (SEG-IN-01, D-03), CP-21 (SEG-IN-02), CP-24 (SEG-IN-04, D-14), CP-37 (SEG-RS-04), CP-39 (SEG-IN-03, hallazgo nuevo) |
+| `Integracion/ValidacionApiTests.cs` | CP-22 (SEG-IN-03, D-09) |
+| `Integracion/NoRepudioApiTests.cs` | CP-26 (SEG-NR-01) |
+| `Integracion/AutenticacionApiTests.cs` | CP-29 (SEG-AU-01), CP-30 (SEG-AU-02), CP-31 (SEG-AU-03, D-10) |
+| `Integracion/ResponsabilidadTests.cs` | CP-27 (SEG-RE-02, D-15), CP-28 (SEG-RE-03, D-15) |
+| `Sistema/TransporteTests.cs` | CP-18 (SEG-CO-06, D-17) |
+| `Sistema/ConcurrenciaTests.cs` | CP-25 (SEG-IN-05, D-14) |
+| `Sistema/AutenticacionSistemaTests.cs` | CP-32 (SEG-AU-04) |
+| `Sistema/ResistenciaTests.cs` | CP-35 (SEG-RS-01, D-16), CP-36 (SEG-RS-02) |
+
+CP-39 confirma que el registro de vendedor tiene el mismo error que el de comprador (CP-07): `SellerService.RegisterSeller` busca duplicados con `ExistsSeller("_email", ...)` (SellerService.cs, línea 27). Es un segundo hallazgo nuevo de la fase dinámica.
+
+CP-15 y CP-16 (SEG-CO-02, D-05 y D-06) se ejecutan a mano en el navegador, con capturas, porque prueban el frontend y el proyecto no tiene Playwright.
+
+`Soporte/Escenarios.cs` crea los datos de cada prueba: un vendedor con un libro en su catálogo y compradores con correo único. Booksy no tiene un endpoint para borrar vendedores, así que en local quedan en `sellers.json`. Se limpian con `git checkout -- project/backend/models/data`.
+
 ## Regresión y confirmación en el CI
 
 - **Regresión:** cada push, la corrida diaria de las 6:00 y cada ejecución manual sin filtro corren la suite completa. Si un cambio rompe algo que antes pasaba, se ve en ese run.
