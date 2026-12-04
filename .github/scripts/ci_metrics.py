@@ -190,7 +190,7 @@ def cmd_trx(results_dir, out):
                 fallas.append({
                     "key": clave,
                     "name": nombre,
-                    "shortName": nombre.rsplit(".", 1)[-1][:120],
+                    "shortName": nombre[len(nombre.split("(")[0].rsplit(".", 1)[0]) + 1:][:120],
                     "level": nivel,
                     "item": item,
                     "subcaracteristica": subcar or "",
