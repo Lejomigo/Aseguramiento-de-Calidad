@@ -166,7 +166,7 @@ def calcular(tickets, config, datos, ci, matrices, aud01, corte_fecha):
     e1 = [t for t in tickets if t["padre"] == padres["entrega1"]]
     ins = [t for t in tickets if t["padre"] == padres["inspeccion"]]
     fallas = [t for t in tickets if "ci-auto" in t["etiquetas"]]
-    casos = [t for t in tickets if "caso-de-prueba" in t["etiquetas"] or t["resumen"].lower().startswith(("caso", "[cp]"))]
+    casos = [t for t in tickets if {"caso", "caso-de-prueba"} & set(t["etiquetas"]) or t["resumen"].lower().startswith(("caso", "[cp"))] 
     defectos_ins = datos["defectos"]["defectos"]
     mayores = {d["id"] for d in defectos_ins if d["mayor"]}
     resultados_ci = (ci or {}).get("tests", {}).get("results", [])
