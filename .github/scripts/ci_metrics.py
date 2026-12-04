@@ -147,7 +147,7 @@ def cmd_zap(zap_dir, out):
 
 
 def _nivel(nombre):
-    espacio = nombre.rsplit(".", 1)[0] if "." in nombre else nombre
+    espacio = nombre.split("(")[0].rsplit(".", 1)[0] if "." in nombre else nombre
     for regex, nivel in NIVELES:
         if regex.search(espacio):
             return nivel
